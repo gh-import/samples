@@ -1,0 +1,18 @@
+    - name: update facts
+      setup: 
+
+    - name: deployed flag is not set
+      fail:
+        msg: deployed flag is not set
+      when: ansible_facts['ansible_local']['customapp1_deployed'] is not defined
+      
+    - name: keepalived is running # noqa 306
+      shell: ps aux | grep keepalived | grep -v grep
+    
+    - name: customapp1 is running # noqa 306
+      shell: ps aux | grep -i "dotnet"  | grep -i guard | grep -v grep
+      when: ansible_hostname | regex_search(customapp1.master)
+
+    - name: customapp1 virtual routes are present # noqa 306
+      shell: ip route | grep 112
+      when: ansible_hostname | regex_search(customapp1.master)

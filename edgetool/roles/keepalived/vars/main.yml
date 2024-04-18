@@ -1,0 +1,4 @@
+deploy:
+  packages:
+    apt:
+      keepalived: 1:2.0.19-2ubuntu0.2

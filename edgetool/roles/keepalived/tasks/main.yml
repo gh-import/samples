@@ -1,0 +1,62 @@
+---
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+# deploy
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+  - name: deploy keepalived
+    block:
+      - name: install and hold apt packages
+        include_tasks:
+          file: "library/apt/tasks/install_hold.yml"
+
+      - name: create dirs
+        file:
+          path: "{{ item }}"
+          state: directory
+          owner: root
+          group: root
+          mode: "0644"
+          recurse: yes
+        loop:
+          - "/opt/tools/ansible-myteam"
+          - "/etc/keepalived/keepalived.conf.d"
+
+      - name: create keepalived base conf
+        copy:
+          src: "files/keepalived.conf"
+          dest: "/etc/keepalived/keepalived.conf"
+          owner: root
+          group: root
+          mode: "0644"
+        notify: reload keepalived
+
+      - name: enable and start keepalived
+        systemd:
+          name: keepalived
+          enabled: yes
+          state: reloaded
+
+    tags: deploy
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+# reconfig
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+  - name: reconfig
+    block:
+    - name: copy scripts
+      copy:
+        src: files/{{ item }}
+        dest: /opt/tools/ansible-myteam/{{ item }}
+        owner: root
+        group: root
+        mode: "0755"
+      with_items:
+        - get_peer_ip.sh
+
+
+    - name: get peer_ip
+      shell: /opt/tools/ansible-myteam/get_peer_ip.sh {{ ansible_hostname }} # noqa 305
+      register: peer_ip
+
+    tags: reconfig
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+

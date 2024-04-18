@@ -1,0 +1,4 @@
+- name: reload keepalived
+  systemd:
+    name: keepalived
+    state: reloaded

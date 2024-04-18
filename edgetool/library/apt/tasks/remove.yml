@@ -1,0 +1,13 @@
+---
+  - name: unhold packages
+    dpkg_selections:
+      name: "{{ item }}"
+      selection: install
+    loop: "{{ deploy.packages.apt | list }}"
+
+  - name: remove packages
+    apt:
+      name: "{{ item.key }}={{ item.value }}"
+      state: absent
+ #     allow_change_held_packages: yes 
+    with_items: "{{ deploy.packages.apt | dict2items }}"

@@ -1,0 +1,11 @@
+- name: reload keepalived
+  systemd:
+    name: keepalived
+    state: reloaded
+  when: del_keepalived is not defined
+
+- name: restart customapp1
+  systemd:
+    name: customapp1
+    state: restarted
+  when: ansible_hostname | regex_search(customapp1.master) and deploy_mode is not defined

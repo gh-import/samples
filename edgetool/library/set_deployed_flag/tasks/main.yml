@@ -1,0 +1,13 @@
+  - name: create custom fact directory
+    file:
+      path: "/etc/ansible/facts.d"
+      state: "directory"
+      recurse: yes
+
+  - name: install custom fact
+    template:
+      src: ../../library/set_deployed_flag/templates/custom.fact.j2
+      dest: "/etc/ansible/facts.d/{{ ansible_role_name }}_deployed.fact"
+      mode: 0755
+      owner: root
+      group: root

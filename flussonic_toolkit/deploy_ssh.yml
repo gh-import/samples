@@ -1,0 +1,33 @@
+---
+- name: deploy ssh nopasswd
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Make sure we have a 'sudo' group
+      group:
+        name: sudo
+        state: present
+
+    - name: Allow 'sudo' group to have passwordless sudo
+      lineinfile:
+        dest: /etc/sudoers
+        state: present
+        regexp: '^%sudo'
+        line: '%sudo ALL=(ALL) NOPASSWD: ALL'
+        validate: 'visudo -cf %s'
+
+    - name: Add sudoers users to sudo group
+      user:
+        name=ansible
+        groups=sudo
+        append=yes
+        state=present
+        createhome=yes
+        shell=/bin/bash
+
+    - name: Set up authorized keys for the ansible user
+      authorized_key: user=ansible key="{{item}}"
+      with_file:
+        - /path/to/.ssh/id_rsa.pub

@@ -1,0 +1,13 @@
+customapp1:
+  master: ha-1 
+  networks: 1,2,3,4
+  connections:
+    172.28.5.122: 172.1.2.252
+         
+customapp2:
+  master: ha-2 
+  hosts: 
+    172.1.5.122:
+      port: 4011
+      network: 9994
+      address: 5

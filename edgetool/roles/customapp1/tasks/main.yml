@@ -1,0 +1,215 @@
+---
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+# deploy
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+  - name: deployment
+    block:
+      - name: install ms repo key
+        apt_key:
+          url: https://packages.microsoft.com/keys/microsoft.asc
+          state: present
+
+      - name: install ms repo
+        apt_repository:
+          repo: "deb [arch=amd64] https://packages.microsoft.com/ubuntu/20.04/prod focal main"
+          filename: microsoft-prod.list
+          update_cache: true
+          state: present
+
+
+      - name: install and hold apt packages
+        include_tasks:
+          file: "library/apt/tasks/install_hold.yml"
+
+      - name: create service user
+        user:
+          name: "{{ deploy.owner_user }}"
+          shell: "/bin/bash"
+
+      - name: copy systemd unit
+        template:
+          src: templates/customapp1.service.j2
+          dest: /etc/systemd/system/customapp1.service
+
+      - name: set systemd
+        systemd:
+          daemon_reload: yes
+
+      - name: create persistent dirs
+        file:
+          path: "{{ deploy.project_dir }}/keepalived"
+          state: directory
+          owner: root
+          group: root
+          mode: "0755"
+          recurse: yes
+
+      - name: deploy from git
+        include_tasks:
+          file: "library/gitlab_token_deploy/tasks/main.yml"
+
+      - name: create keepalive scripts from templates
+        template:
+          src: "templates/{{ item }}.j2"
+          dest: "{{ deploy.project_dir }}/keepalived/{{ item }}"
+          mode: "0755"
+          owner: "root"
+          group: "root"
+        with_items:
+          - check_proc.sh
+          - notify.sh
+
+
+      - name: "set {{ ansible_role_name }}_deployed custom fact"
+        include_tasks:
+          file: "library/set_deployed_flag/tasks/main.yml"
+        when: ansible_facts['ansible_local']['customapp1_deployed'] is not defined
+
+      # Используется для корректной обработки в блоке "reconfig" во время первичного деплоя
+      - name: set deployment mode flag temporary
+        set_fact:
+          deploy_mode: true
+
+    tags: deploy
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+# reconfig
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+  - name: raise msg if reconfig is started without deployed env
+    fail:
+      msg: "Reconfig started but {{ ansible_role_name }} is not deployed. Skipping tasks."
+    when: ansible_facts['ansible_local']['customapp1_deployed'] is not defined and deploy_mode is not defined
+
+
+  - name: reconfig
+    block:
+      - name: default vrrp master to ha-1 if not set
+        set_fact:
+          customapp2: "{{ customapp1 | default({}) | combine ({ item.key : item.value }) }}"
+        with_items:
+          - { 'key': 'master' , 'value': 'ha-1'}
+        when: customapp1.master is not defined
+
+      - name: create keepalived conf from template
+        template:
+          src: templates/keepalived.conf.j2
+          dest: "/etc/keepalived/keepalived.conf.d/{{ ansible_role_name }}.conf"
+          mode: "0644"
+          owner: root
+          group: root
+        notify:
+          - reload keepalived
+
+      - name: create customapp1 conf from template
+        template:
+          src: templates/customapp1.ini.j2
+          dest: "{{ deploy.project_dir }}/conf.ini"
+          owner: "{{ deploy.owner_user }}"
+          group: "{{ deploy.owner_group }}"
+        notify:
+          - restart customapp1
+
+    tags: reconfig
+    when: ansible_facts['ansible_local']['customapp1_deployed'] is defined or deploy_mode is defined
+
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+# delete
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------
+  - name: raise msg if removal is started without deployed env
+    fail:
+      msg: "Remove process started but {{ ansible_role_name }} is not deployed."
+    when: ansible_facts['ansible_local']['customapp1_deployed'] is not defined
+    tags: delete
+
+  - name: delete customapp1
+    block:
+      - name: remove keepalived config
+        file:
+          dest: "/etc/keepalived/keepalived.conf.d/{{ ansible_role_name }}.conf"
+          state: absent
+        notify:
+          - reload keepalived
+
+      - name: stop systemd unit
+        systemd:
+          name: customapp1
+          state: stopped
+        ignore_errors: true # для идемпотентности
+
+      - name: remove systemd unit
+        file:
+          dest: /etc/systemd/system/customapp1.service
+          state: absent
+
+      - name: refresh systemd
+        systemd:
+          daemon_reload: yes
+
+      - name: remove project folder
+        file:
+          dest: "{{ deploy.project_dir }}"
+          state: absent
+
+      - name: remove tmp folder
+        file:
+          dest: "/tmp/{{ ansible_role_name }}"
+          state: absent
+
+      - name: remove ms repo key
+        apt_key:
+          url: https://packages.microsoft.com/keys/microsoft.asc
+          state: absent
+
+      - name: remove ms repo
+        apt_repository:
+          repo: "deb [arch=amd64] https://packages.microsoft.com/ubuntu/20.04/prod focal main"
+          filename: microsoft-prod.list
+          update_cache: true
+          state: absent
+
+      - name: remove apt packages
+        include_tasks:
+          file: "library/apt/tasks/remove.yml"
+
+    tags: delete
+    when: ansible_facts['ansible_local']['customapp1_deployed'] is defined
+
+
+  - name: update facts # для корреткной обработки при последующего возможного удаления keepalived
+    setup:
+    tags: delete
+    when: ansible_facts['ansible_local']['customapp1_deployed'] is defined
+
+  - name: deleting keepalived if customapp2 is not deployed
+    block:
+      - name: set del_keepalived # для того, чтобы не падал handler, который применяется в конце
+        set_fact:
+          del_keepalived: true
+
+      - name: delete keepalived apt package
+        apt:
+          name: ['keepalived']
+          state: absent
+
+      - name: stop systemd unit
+        systemd:
+          name: keepalived
+          state: stopped
+
+      - name: cleanup keepalived files and folders
+        file:
+          name: "{{ item }}"
+          state: absent
+        with_items:
+          - "/etc/keepalived"
+          - "/opt/ansible-myteam/get_peer_ip.sh"
+
+    when: ansible_facts['ansible_local']['customapp2_deployed'] is not defined and ansible_facts['ansible_local']['customapp1_deployed'] is defined
+    tags: delete
+
+
+  - name: delete deployed fact
+    file:
+      path: "/etc/ansible/facts.d/{{ ansible_role_name }}_deployed.fact"
+      state: absent
+    when: ansible_facts['ansible_local']['customapp1_deployed'] is defined
+    tags: delete

@@ -1,0 +1,35 @@
+# Системный пользователь, с которым выполняется подключение по ssh к серверам flussonic и его ключ
+ansible_user: ansible
+ansible_ssh_private_key_file: /path/to/key
+
+# Корневая папка генерации конфигов
+tmp_dir: "/tmp/flussonic"
+
+# Путь к прод.конфигу flussonic
+fls_cfg_path: "/etc/flussonic/flussonic.conf"
+
+# Папка для резервного копирования конфигов перед применением
+fls_cfg_bkp_dir: "/etc/flussonic/backup"
+
+# Набор идентификаторов для подключения к google spreadsheets
+
+# ID документа с конфигом потоков
+strm_google_ss: "google doc"
+
+# Название листа для экспорта
+strm_google_ws: "streams"
+
+# Путь к динамически генерируемому файлу сервис-аккаунта google
+strm_google_sa: "/tmp/google_sa.json"
+
+# Папка для формирования временного CSV с потокам
+strm_tmp_dir: "/tmp"
+
+# Файл с CSV потоков
+strm_csv_file: "{{ strm_tmp_dir }}/streams.csv"
+
+# Пользователь, от имени которого выполняются все действия на сервере управления
+deploy_user: "deploy_user"
+
+# Хост для хранения shared vars
+vars_host: "vars.local"

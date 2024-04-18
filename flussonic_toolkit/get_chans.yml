@@ -1,0 +1,23 @@
+- name: get flussonic channels in csv
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+  - name: copy script
+    copy:
+      src: files/get_chans.sh
+      dest: /tmp/get_chans.sh
+  
+  - name: run script
+    shell: "bash /tmp/get_chans.sh > /tmp/{{ inventory_hostname }}.csv"
+
+  - name: gather
+    fetch: 
+      src: "/tmp/{{ inventory_hostname }}.csv"
+      dest: /tmp/chans
+
+  - name: move to root
+    shell: |
+      find /tmp/chans -name '*.csv' -exec cp '{}' /tmp/chans/csv \;
+    delegate_to: localhost

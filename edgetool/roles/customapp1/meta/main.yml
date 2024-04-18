@@ -1,0 +1,2 @@
+dependencies: # noqa 701
+  - role: keepalived

@@ -1,0 +1,19 @@
+vrrp:
+  vrid: 51
+  interface: ens160
+
+deploy:
+  owner_user: myteam
+  owner_group: myteam
+  project_dir: /opt/customapp1
+  packages:
+    apt:
+      apt-transport-https: 2.0.9
+      dotnet-sdk-6.0: 6.0.400-1
+
+git:
+  repo: "myteam/customapp1.git"
+  app_version: master
+  host: gitlab.local
+  token_name: read_myteam_repo
+  token: mytoken

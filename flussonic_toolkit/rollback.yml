@@ -1,0 +1,16 @@
+- name: rollback to version previous to deploy id x
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    fls_cfg_path: "/tmp/flussonic.conf"
+  tasks:
+  - name: rollback main config file and run handler
+    copy:
+      src: "{{ fls_cfg_bkp_dir }}/{{ deploy_id }}.conf"
+      dest: fls_cfg_path
+      mode: '0700'
+      owner: root
+      group: root
+      remote_src: true
+    become: true

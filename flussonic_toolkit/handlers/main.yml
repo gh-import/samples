@@ -1,0 +1,9 @@
+- name: reload flussonic
+  systemd:
+    name: flussonic
+    state: reloaded
+
+- name: restart flussonic
+  systemd:
+    name: flussonic
+    state: restarted
